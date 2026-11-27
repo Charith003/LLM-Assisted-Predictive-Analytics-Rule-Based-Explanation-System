@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BISF — Blast-Induced Slope Failure Prediction</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ── Sidebar ──────────────────────────────────────────── -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-logo">
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+        <rect width="32" height="32" rx="8" fill="#2563eb"/>
+        <path d="M8 22L16 8L24 22H8Z" fill="#fff" opacity=".9"/>
+        <circle cx="16" cy="18" r="2" fill="#2563eb"/>
+      </svg>
+    </div>
+    <div>
+      <div class="brand-title">BISF</div>
+      <div class="brand-sub">Slope Failure Prediction</div>
+    </div>
+  </div>
+
+  <nav>
+    <div class="nav-section">MAIN</div>
+    <a href="#" class="nav-link active" data-page="home">
+      <svg class="nav-svg" viewBox="0 0 20 20" fill="currentColor"><path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"/></svg>
+      Home
+    </a>
+    <a href="#" class="nav-link" data-page="dashboard">
+      <svg class="nav-svg" viewBox="0 0 20 20" fill="currentColor"><path d="M2 10a8 8 0 018-8v8h8a8 8 0 11-16 0z"/><path d="M12 2.252A8.014 8.014 0 0117.748 8H12V2.252z"/></svg>
+      Dashboard
+    </a>
+    <a href="#" class="nav-link" data-page="comparison">
+      <svg class="nav-svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 3a1 1 0 000 2v8a2 2 0 002 2h2.586l-1.293 1.293a1 1 0 101.414 1.414L10 15.414l2.293 2.293a1 1 0 001.414-1.414L12.414 15H15a2 2 0 002-2V5a1 1 0 100-2H3zm11.707 4.707a1 1 0 00-1.414-1.414L10 9.586 8.707 8.293a1 1 0 00-1.414 0l-2 2a1 1 0 101.414 1.414L8 10.414l1.293 1.293a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+      Comparison
+    </a>
+    <div class="nav-section">AI / LLM</div>
+    <a href="#" class="nav-link" data-page="llm">
+      <svg class="nav-svg" viewBox="0 0 20 20" fill="currentColor"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z"/></svg>
+      LLM Insights
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="status-indicator" id="statusIndicator">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">No model trained</span>
+    </div>
+    <div class="sidebar-version">v1.0.0</div>
+  </div>
+</aside>
+
+<!-- ── Overlay for mobile sidebar ──────────────────────── -->
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+<!-- ── Main Content ────────────────────────────────────── -->
+<main class="main">
+
+  <!-- Top bar -->
+  <header class="topbar">
+    <button class="menu-btn" id="menuBtn">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM3 10a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM3 15a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd"/></svg>
+    </button>
+    <h1 class="topbar-title" id="pageTitle">Home</h1>
+    <div class="topbar-right">
+      <div class="topbar-badge" id="topbarBadge">
+        <span class="pulse-dot"></span>
+        Ready
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== HOME PAGE ===== -->
+  <section class="page active" id="page-home">
+
+    <!-- Hero -->
+    <div class="hero">
+      <div class="hero-content">
+        <div class="hero-badge">Machine Learning Pipeline</div>
+        <h2>Blast-Induced Slope Failure Prediction</h2>
+        <p>Upload your blast dataset, train ML models, and evaluate slope failure risk for railway excavation safety using Logistic Regression, CART, and Random Forest.</p>
+      </div>
+      <div class="hero-visual">
+        <div class="hero-stat">
+          <div class="hero-stat-val">3</div>
+          <div class="hero-stat-lbl">ML Models</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-val">7</div>
+          <div class="hero-stat-lbl">Metrics</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-val">18</div>
+          <div class="hero-stat-lbl">Features</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Steps -->
+    <div class="steps-bar">
+      <div class="step active" id="step1">
+        <div class="step-num">1</div>
+        <div class="step-label">Upload Data</div>
+      </div>
+      <div class="step-line" id="stepLine1"></div>
+      <div class="step" id="step2">
+        <div class="step-num">2</div>
+        <div class="step-label">Train Models</div>
+      </div>
+      <div class="step-line" id="stepLine2"></div>
+      <div class="step" id="step3">
+        <div class="step-num">3</div>
+        <div class="step-label">View Results</div>
+      </div>
+    </div>
+
+    <div class="grid grid-2">
+      <!-- Upload Card -->
+      <div class="card card-hover" id="uploadCard">
+        <div class="card-header">
+          <div class="card-icon-wrap blue">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>
+          </div>
+          <div>
+            <h3>Upload Dataset</h3>
+            <p class="card-subtitle">CSV file with blast parameters</p>
+          </div>
+        </div>
+        <form id="uploadForm" enctype="multipart/form-data">
+          <label class="file-drop" id="fileDrop">
+            <input type="file" name="csvfile" accept=".csv" id="csvFile">
+            <svg class="file-drop-icon" width="40" height="40" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>
+            <span class="file-drop-text" id="fileLabel">Drop CSV here or click to browse</span>
+            <span class="file-drop-hint">Supports .csv files up to 5,000 rows</span>
+          </label>
+          <button class="btn btn-primary btn-full" type="submit">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>
+            Upload Dataset
+          </button>
+        </form>
+        <div id="uploadStatus"></div>
+      </div>
+
+      <!-- Train Card -->
+      <div class="card card-hover" id="trainCard">
+        <div class="card-header">
+          <div class="card-icon-wrap green">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd"/></svg>
+          </div>
+          <div>
+            <h3>Train Models</h3>
+            <p class="card-subtitle">Select and evaluate ML models</p>
+          </div>
+        </div>
+        <form id="trainForm">
+          <div class="model-select">
+            <label class="model-option">
+              <input type="checkbox" name="model" value="Logistic Regression" checked>
+              <div class="model-option-body">
+                <div class="model-option-name">Logistic Regression</div>
+                <div class="model-option-desc">Linear classifier, fast & interpretable</div>
+              </div>
+            </label>
+            <label class="model-option">
+              <input type="checkbox" name="model" value="CART" checked>
+              <div class="model-option-body">
+                <div class="model-option-name">CART</div>
+                <div class="model-option-desc">Decision tree, rule-based splits</div>
+              </div>
+            </label>
+            <label class="model-option">
+              <input type="checkbox" name="model" value="Random Forest" checked>
+              <div class="model-option-body">
+                <div class="model-option-name">Random Forest</div>
+                <div class="model-option-desc">Ensemble of trees, robust accuracy</div>
+              </div>
+            </label>
+          </div>
+          <button class="btn btn-success btn-full" type="submit" id="trainBtn">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/></svg>
+            Train &amp; Evaluate
+          </button>
+        </form>
+        <div id="trainStatus"></div>
+      </div>
+    </div>
+
+    <!-- Results Table -->
+    <div class="card hidden" id="resultsCard">
+      <div class="card-header">
+        <div class="card-icon-wrap purple">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M6 2a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2V7.414A2 2 0 0015.414 6L12 2.586A2 2 0 0010.586 2H6zm2 10a1 1 0 10-2 0v3a1 1 0 102 0v-3zm2-3a1 1 0 011 1v5a1 1 0 11-2 0v-5a1 1 0 011-1zm4-1a1 1 0 10-2 0v7a1 1 0 102 0V8z" clip-rule="evenodd"/></svg>
+        </div>
+        <div>
+          <h3>Training Results</h3>
+          <p class="card-subtitle">Model performance comparison</p>
+        </div>
+      </div>
+      <div id="bestModelBadge"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th>
+              <th>Specificity</th><th>F1</th><th>Fβ</th><th>AUC</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== DASHBOARD PAGE ===== -->
+  <section class="page" id="page-dashboard">
+    <div class="placeholder" id="dashPlaceholder">
+      <div class="placeholder-icon-wrap">
+        <svg width="48" height="48" viewBox="0 0 20 20" fill="currentColor" opacity=".4"><path d="M2 10a8 8 0 018-8v8h8a8 8 0 11-16 0z"/><path d="M12 2.252A8.014 8.014 0 0117.748 8H12V2.252z"/></svg>
+      </div>
+      <h3>No Data Yet</h3>
+      <p>Train models from the Home page to view performance dashboard.</p>
+      <button class="btn btn-primary" onclick="document.querySelector('[data-page=home]').click()">Go to Home</button>
+    </div>
+
+    <div id="dashContent" class="hidden">
+      <div class="grid grid-4" id="metricCards"></div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-icon-wrap blue">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="M2 10a8 8 0 018-8v8h8a8 8 0 11-16 0z"/></svg>
+          </div>
+          <div>
+            <h3>Metrics Comparison</h3>
+            <p class="card-subtitle">Side-by-side model performance</p>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="metricsChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-icon-wrap orange">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5 3a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2V5a2 2 0 00-2-2H5zm9 4a1 1 0 10-2 0v6a1 1 0 102 0V7zm-3 2a1 1 0 10-2 0v4a1 1 0 102 0V9zm-3 3a1 1 0 10-2 0v1a1 1 0 102 0v-1z" clip-rule="evenodd"/></svg>
+          </div>
+          <div>
+            <h3>Confusion Matrices</h3>
+            <p class="card-subtitle">True/false positive & negative breakdown</p>
+          </div>
+        </div>
+        <img class="chart" id="cmChart" alt="Confusion matrices">
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== COMPARISON PAGE ===== -->
+  <section class="page" id="page-comparison">
+    <div class="placeholder" id="compPlaceholder">
+      <div class="placeholder-icon-wrap">
+        <svg width="48" height="48" viewBox="0 0 20 20" fill="currentColor" opacity=".4"><path fill-rule="evenodd" d="M3 3a1 1 0 000 2v8a2 2 0 002 2h2.586l-1.293 1.293a1 1 0 101.414 1.414L10 15.414l2.293 2.293a1 1 0 001.414-1.414L12.414 15H15a2 2 0 002-2V5a1 1 0 100-2H3zm11.707 4.707a1 1 0 00-1.414-1.414L10 9.586 8.707 8.293a1 1 0 00-1.414 0l-2 2a1 1 0 101.414 1.414L8 10.414l1.293 1.293a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+      </div>
+      <h3>No Data Yet</h3>
+      <p>Train models from the Home page to view model comparisons.</p>
+      <button class="btn btn-primary" onclick="document.querySelector('[data-page=home]').click()">Go to Home</button>
+    </div>
+
+    <div id="compContent" class="hidden">
+      <div class="grid grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-icon-wrap blue">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 3a1 1 0 000 2v8a2 2 0 002 2h2.586l-1.293 1.293a1 1 0 101.414 1.414L10 15.414l2.293 2.293a1 1 0 001.414-1.414L12.414 15H15a2 2 0 002-2V5a1 1 0 100-2H3z" clip-rule="evenodd"/></svg>
+            </div>
+            <div>
+              <h3>ROC Curves</h3>
+              <p class="card-subtitle">Receiver operating characteristic</p>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="rocChart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-icon-wrap green">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 3a1 1 0 000 2v8a2 2 0 002 2h2.586l-1.293 1.293a1 1 0 101.414 1.414L10 15.414l2.293 2.293a1 1 0 001.414-1.414L12.414 15H15a2 2 0 002-2V5a1 1 0 100-2H3zm11.707 4.707a1 1 0 00-1.414-1.414L10 9.586 8.707 8.293a1 1 0 00-1.414 0l-2 2a1 1 0 101.414 1.414L8 10.414l1.293 1.293a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+            </div>
+            <div>
+              <h3>Feature Importance</h3>
+              <p class="card-subtitle">Top contributing features</p>
+            </div>
+          </div>
+          <div class="chart-wrap"><canvas id="featChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== LLM INSIGHTS PAGE ===== -->
+  <section class="page" id="page-llm">
+    <div class="placeholder" id="llmPlaceholder">
+      <div class="placeholder-icon-wrap">
+        <svg width="48" height="48" viewBox="0 0 20 20" fill="currentColor" opacity=".4"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3z"/></svg>
+      </div>
+      <h3>No Data Yet</h3>
+      <p>Train models from the Home page to view LLM-assisted insights.</p>
+      <button class="btn btn-primary" onclick="document.querySelector('[data-page=home]').click()">Go to Home</button>
+    </div>
+
+    <div id="llmContent" class="hidden">
+
+      <!-- LLM Hero -->
+      <div class="llm-hero">
+        <div class="llm-hero-content">
+          <div class="hero-badge">AI-Assisted Analysis</div>
+          <h2>LLM-Driven Insights</h2>
+          <p>Domain-knowledge feature engineering, interpretable rule extraction, and chain-of-thought prediction explanations — powered by mining engineering expertise.</p>
+        </div>
+        <div class="llm-hero-stats">
+          <div class="llm-hero-stat"><div class="llm-hero-stat-val" id="llmStatFeats">—</div><div class="llm-hero-stat-lbl">Features</div></div>
+          <div class="llm-hero-stat"><div class="llm-hero-stat-val" id="llmStatRules">—</div><div class="llm-hero-stat-lbl">Rules</div></div>
+          <div class="llm-hero-stat"><div class="llm-hero-stat-val" id="llmStatAcc">—</div><div class="llm-hero-stat-lbl">Tree Acc.</div></div>
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <div class="llm-tabs">
+        <button class="llm-tab active" data-tab="workflow">Pipeline</button>
+        <button class="llm-tab" data-tab="features">Features</button>
+        <button class="llm-tab" data-tab="rules">Rules</button>
+        <button class="llm-tab" data-tab="explain">Explainer</button>
+        <button class="llm-tab" data-tab="risk">Risk Assessment</button>
+      </div>
+
+      <!-- TAB: Workflow -->
+      <div class="llm-tab-panel active" id="tab-workflow">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-icon-wrap purple">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/></svg>
+            </div>
+            <div>
+              <h3>LLM-Assisted Workflow</h3>
+              <p class="card-subtitle">Three-stage pipeline combining domain knowledge with data-driven models</p>
+            </div>
+          </div>
+          <div id="workflowSteps"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-icon-wrap blue">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10c0 3.866-3.582 7-8 7a8.841 8.841 0 01-4.083-.98L2 17l1.338-3.123C2.493 12.767 2 11.434 2 10c0-3.866 3.582-7 8-7s8 3.134 8 7zM7 9H5v2h2V9zm8 0h-2v2h2V9zM9 9h2v2H9V9z" clip-rule="evenodd"/></svg>
+            </div>
+            <div>
+              <h3>Feature Engineering Prompt</h3>
+              <p class="card-subtitle">The domain-knowledge prompt used to generate engineered features</p>
+            </div>
+          </div>
+          <pre class="code-block" id="llmPrompt"></pre>
+        </div>
+      </div>
+
+      <!-- TAB: Features -->
+      <div class="llm-tab-panel" id="tab-features">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-icon-wrap green">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd"/></svg>
+            </div>
+            <div>
+              <h3>LLM-Suggested Engineered Features</h3>
+              <p class="card-subtitle">Domain-knowledge features with formulas, rationale, and literature references</p>
+            </div>
+          </div>
+          <div class="feat-grid" id="featureSuggestions"></div>
+        </div>
+      </div>
+
+      <!-- TAB: Rules -->
+      <div class="llm-tab-panel" id="tab-rules">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-icon-wrap orange">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd"/></svg>
+            </div>
+            <div>
+              <h3>Extracted Decision Rules</h3>
+              <p class="card-subtitle">Data-driven IF-THEN rules from an interpretable decision tree (max_depth=4)</p>
+            </div>
+          </div>
+          <div id="rulesStats" style="margin-bottom:16px"></div>
+          <div id="extractedRules"></div>
+          <details class="tree-details">
+            <summary>View Full Decision Tree Structure</summary>
+            <pre class="code-block" id="treeText"></pre>
+          </details>
+        </div>
+      </div>
+
+      <!-- TAB: Explainer -->
+      <div class="llm-tab-panel" id="tab-explain">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-icon-wrap blue">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>
+            </div>
+            <div>
+              <h3>Prediction Explanation</h3>
+              <p class="card-subtitle">Chain-of-thought reasoning for a sample from the validation set</p>
+            </div>
+          </div>
+          <div id="sampleExplanation"></div>
+        </div>
+      </div>
+
+      <!-- TAB: Interactive Risk Assessment -->
+      <div class="llm-tab-panel" id="tab-risk">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-icon-wrap blue">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+            </div>
+            <div>
+              <h3>Stage 3 Risk Assessment</h3>
+              <p class="card-subtitle">Evaluate blast parameters using the Stage 2 ML model, deterministic rules, and LLM explanation</p>
+            </div>
+          </div>
+          <form id="riskAssessmentForm" class="grid grid-2" style="gap:12px;margin-bottom:16px">
+            <label>Burden (m)<input type="number" step="0.1" name="burden_m" value="1.5" required></label>
+            <label>Spacing (m)<input type="number" step="0.1" name="spacing_m" value="1.8" required></label>
+            <label>Hole Depth (m)<input type="number" step="0.1" name="hole_depth_m" value="2.5" required></label>
+            <label>Hole Diameter (mm)<input type="number" step="1" name="hole_diameter_mm" value="38" required></label>
+            <label>Number of Holes<input type="number" step="1" name="num_holes" value="18" required></label>
+            <label>Max Charge/Delay (kg)<input type="number" step="0.1" name="max_charge_per_delay_kg" value="12.0" required></label>
+            <label>Total Charge (kg)<input type="number" step="0.1" name="total_charge_kg" value="48.0" required></label>
+            <label>Specific Charge (kg/m3)<input type="number" step="0.01" name="specific_charge_kg_m3" value="1.15" required></label>
+            <label>Slope Angle (deg)<input type="number" step="0.5" name="slope_angle_deg" value="65.0" required></label>
+            <label>Blast Type
+              <select name="blast_type">
+                <option value="production">production</option>
+                <option value="controlled">controlled</option>
+              </select>
+            </label>
+            <label>Rock UCS (MPa)<input type="number" step="1" name="rock_ucs_mpa" value="55.0" required></label>
+            <label>Rock RQD (%)<input type="number" step="1" name="rock_rqd_percent" value="35.0" required></label>
+            <label>Distance to Structure (m)<input type="number" step="1" name="distance_to_structure_m" value="40.0" required></label>
+            <div style="display:flex;align-items:flex-end">
+              <button type="submit" class="btn btn-primary" style="width:100%">Run Risk Assessment</button>
+            </div>
+          </form>
+          <div id="riskAssessmentOutput"></div>
+          <div id="riskHistoryWrap" class="hidden" style="margin-top:16px">
+            <div class="expl-section-title">Recent Assessments</div>
+            <div id="riskHistoryList"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+<!-- Loader overlay -->
+<div class="loader-overlay hidden" id="loader">
+  <div class="loader-card">
+    <div class="spinner"></div>
+    <p id="loaderText">Processing…</p>
+    <div class="loader-bar"><div class="loader-bar-fill"></div></div>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

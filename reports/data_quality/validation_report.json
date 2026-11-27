@@ -1,0 +1,154 @@
+{
+  "dataset_name": "blast_data_v1",
+  "num_rows": 5000,
+  "num_columns": 16,
+  "validated_at": "2026-11-27T06:33:59.004755",
+  "is_valid": true,
+  "summary": {
+    "errors": 0,
+    "warnings": 0,
+    "info": 20
+  },
+  "issues": [
+    {
+      "severity": "INFO",
+      "check": "missing_values",
+      "column": null,
+      "count": 0,
+      "details": "No missing values found in any column."
+    },
+    {
+      "severity": "INFO",
+      "check": "duplicate_rows",
+      "column": null,
+      "count": 0,
+      "details": "No exact duplicate rows found."
+    },
+    {
+      "severity": "INFO",
+      "check": "infinite_values",
+      "column": null,
+      "count": 0,
+      "details": "No infinite values found in numeric columns."
+    },
+    {
+      "severity": "INFO",
+      "check": "target_binary_encoding",
+      "column": "slope_failure",
+      "count": 0,
+      "details": "Binary encoding valid (0/1). Class distribution: 0=3,199 (64.0%), 1=1,801 (36.0%)."
+    },
+    {
+      "severity": "INFO",
+      "check": "target_binary_encoding",
+      "column": "vibration_risk",
+      "count": 0,
+      "details": "Binary encoding valid (0/1). Class distribution: 0=4,802 (96.0%), 1=198 (4.0%)."
+    },
+    {
+      "severity": "INFO",
+      "check": "valid_range",
+      "column": "burden_m",
+      "count": 0,
+      "details": "All values within expected range [0.0, None]. Observed: [0.6100, 2.5000]."
+    },
+    {
+      "severity": "INFO",
+      "check": "valid_range",
+      "column": "spacing_m",
+      "count": 0,
+      "details": "All values within expected range [0.0, None]. Observed: [0.7400, 3.0000]."
+    },
+    {
+      "severity": "INFO",
+      "check": "valid_range",
+      "column": "hole_depth_m",
+      "count": 0,
+      "details": "All values within expected range [0.0, None]. Observed: [0.8000, 1.8000]."
+    },
+    {
+      "severity": "INFO",
+      "check": "valid_range",
+      "column": "hole_diameter_mm",
+      "count": 0,
+      "details": "All values within expected range [0.0, None]. Observed: [32.0000, 36.0000]."
+    },
+    {
+      "severity": "INFO",
+      "check": "valid_range",
+      "column": "num_holes",
+      "count": 0,
+      "details": "All values within expected range [1, None]. Observed: [6.0000, 19.0000]."
+    },
+    {
+      "severity": "INFO",
+      "check": "valid_range",
+      "column": "max_charge_per_delay_kg",
+      "count": 0,
+      "details": "All values within expected range [0.0, None]. Observed: [0.1500, 1.4990]."
+    },
+    {
+      "severity": "INFO",
+      "check": "valid_range",
+      "column": "total_charge_kg",
+      "count": 0,
+      "details": "All values within expected range [0.0, None]. Observed: [0.9100, 9.5000]."
+    },
+    {
+      "severity": "INFO",
+      "check": "valid_range",
+      "column": "specific_charge_kg_m3",
+      "count": 0,
+      "details": "All values within expected range [0.0, None]. Observed: [0.2000, 2.5000]."
+    },
+    {
+      "severity": "INFO",
+      "check": "valid_range",
+      "column": "slope_angle_deg",
+      "count": 0,
+      "details": "All values within expected range [0.0, 90.0]. Observed: [30.0000, 80.0000]."
+    },
+    {
+      "severity": "INFO",
+      "check": "valid_range",
+      "column": "rock_ucs_mpa",
+      "count": 0,
+      "details": "All values within expected range [0.0, None]. Observed: [15.0000, 220.0000]."
+    },
+    {
+      "severity": "INFO",
+      "check": "valid_range",
+      "column": "rock_rqd_percent",
+      "count": 0,
+      "details": "All values within expected range [0.0, 100.0]. Observed: [5.0000, 100.0000]."
+    },
+    {
+      "severity": "INFO",
+      "check": "valid_range",
+      "column": "distance_to_structure_m",
+      "count": 0,
+      "details": "All values within expected range [0.0, None]. Observed: [5.0000, 50.0000]."
+    },
+    {
+      "severity": "INFO",
+      "check": "valid_range",
+      "column": "ppv_mm_s",
+      "count": 0,
+      "details": "All values within expected range [0.0, None]. Observed: [1.1500, 157.0700]."
+    },
+    {
+      "severity": "INFO",
+      "check": "valid_categories",
+      "column": "blast_type",
+      "count": 0,
+      "details": "All categories valid. Distribution: {'controlled': 3024, 'production': 1976}."
+    },
+    {
+      "severity": "INFO",
+      "check": "feature_target_separation",
+      "column": null,
+      "count": 0,
+      "details": "Target columns present: ['slope_failure', 'vibration_risk']. Ensure these are excluded from model input features. See config/feature_policy.py for the per-task feature policy."
+    }
+  ]
+}

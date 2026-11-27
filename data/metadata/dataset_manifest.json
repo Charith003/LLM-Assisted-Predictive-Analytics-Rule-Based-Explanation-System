@@ -1,0 +1,170 @@
+{
+  "dataset_name": "Blast-Induced Slope Failure Dataset",
+  "dataset_category": "SYNTHETIC",
+  "version": "1.0.0",
+  "created_date": "2026-11-27",
+  "num_records": 5000,
+  "num_features": 14,
+  "num_columns_total": 16,
+  "target_variables": {
+    "slope_failure": {
+      "type": "binary",
+      "encoding": "0=No Failure, 1=Failure",
+      "description": "Primary prediction target. Whether blast-induced slope failure occurred.",
+      "approximate_positive_rate": "~30-40% (varies by random seed in generator)"
+    },
+    "vibration_risk": {
+      "type": "binary",
+      "encoding": "0=Within Limit, 1=Exceeds Limit",
+      "description": "Whether computed PPV exceeds DGMS safety threshold of 50 mm/s.",
+      "note": "Directly derived from ppv_mm_s column via threshold rule. High leakage risk for vibration_risk prediction if ppv_mm_s is included as a feature."
+    }
+  },
+  "features": {
+    "burden_m": {
+      "description": "Blast hole burden (perpendicular distance to free face)",
+      "unit": "metres",
+      "dtype": "float64",
+      "range": {"min": 0.6, "max": 2.5},
+      "notes": "Correlated with rock class in generator. Weaker rock gets smaller burden."
+    },
+    "spacing_m": {
+      "description": "Distance between adjacent blast holes in a row",
+      "unit": "metres",
+      "dtype": "float64",
+      "range": {"min": 0.7, "max": 3.0},
+      "notes": "Generated as burden * Uniform(1.05, 1.35) — correlated with burden."
+    },
+    "hole_depth_m": {
+      "description": "Drilled hole depth (shallow jackhammer blasting context)",
+      "unit": "metres",
+      "dtype": "float64",
+      "range": {"min": 0.8, "max": 1.8},
+      "notes": "Normal distribution around 1.4 m; typical for shallow railway slope blasting."
+    },
+    "hole_diameter_mm": {
+      "description": "Drill bit diameter",
+      "unit": "millimetres",
+      "dtype": "int64",
+      "valid_values": [32, 34, 36],
+      "notes": "Categorical integer. 34 mm is dominant (70% probability)."
+    },
+    "num_holes": {
+      "description": "Number of blast holes in a single blasting round",
+      "unit": "count",
+      "dtype": "int64",
+      "range": {"min": 6, "max": 19},
+      "notes": "Random integer in [6, 19]."
+    },
+    "max_charge_per_delay_kg": {
+      "description": "Maximum explosive charge detonated on a single delay timing",
+      "unit": "kilograms",
+      "dtype": "float64",
+      "range": {"min": 0.15, "max": 1.5},
+      "notes": "Controls PPV per DGMS norms. 1-3 holes fire per delay."
+    },
+    "total_charge_kg": {
+      "description": "Total explosive weight for the entire blasting round",
+      "unit": "kilograms",
+      "dtype": "float64",
+      "range": {"min": 0.9, "max": 9.5},
+      "notes": "charge_per_hole * num_holes."
+    },
+    "specific_charge_kg_m3": {
+      "description": "Explosive energy per unit volume of rock broken (powder factor)",
+      "unit": "kg/m\u00b3",
+      "dtype": "float64",
+      "range": {"min": 0.2, "max": 2.5},
+      "notes": "total_charge / (burden * spacing * depth). Clipped to [0.20, 2.50]."
+    },
+    "slope_angle_deg": {
+      "description": "Excavated slope face angle from horizontal",
+      "unit": "degrees",
+      "dtype": "float64",
+      "range": {"min": 30.0, "max": 80.0},
+      "notes": "Correlated with rock class. Weaker rock zones often have steeper cuts."
+    },
+    "blast_type": {
+      "description": "Type of blasting technique used",
+      "unit": "categorical",
+      "dtype": "object",
+      "valid_values": ["controlled", "production"],
+      "notes": "60% controlled, 40% production. Controlled blasting reduces failure probability."
+    },
+    "rock_ucs_mpa": {
+      "description": "Uniaxial Compressive Strength of intact rock",
+      "unit": "MPa",
+      "dtype": "float64",
+      "range": {"min": 15.0, "max": 220.0},
+      "notes": "Three rock classes: good basalt (~160 MPa), weathered basalt (~90 MPa), laterite (~45 MPa)."
+    },
+    "rock_rqd_percent": {
+      "description": "Rock Quality Designation percentage (measure of rock mass fracturing)",
+      "unit": "percent",
+      "dtype": "float64",
+      "range": {"min": 5.0, "max": 100.0},
+      "notes": "Correlated with rock class. Poor RQD indicates highly fractured rock."
+    },
+    "distance_to_structure_m": {
+      "description": "Distance from blast to nearest sensitive structure (track, building)",
+      "unit": "metres",
+      "dtype": "float64",
+      "range": {"min": 5.0, "max": 50.0},
+      "notes": "FEATURE POLICY WARNING: This column contributes to PPV calculation and hence to vibration_risk. Use with caution as a predictor for slope_failure."
+    },
+    "ppv_mm_s": {
+      "description": "Peak Particle Velocity computed from DGMS empirical formula",
+      "unit": "mm/s",
+      "dtype": "float64",
+      "range": {"min": 0.5, "max": 300.0},
+      "notes": "DERIVED / POST-EVENT column. PPV = K*(D/sqrt(Q))^-alpha. Used to generate vibration_risk label. Including as a slope_failure predictor constitutes label leakage for vibration risk and may represent post-event information."
+    },
+    "vibration_risk": {
+      "description": "Binary vibration risk label derived from ppv_mm_s > 50 mm/s threshold",
+      "unit": "binary",
+      "dtype": "int64",
+      "valid_values": [0, 1],
+      "notes": "TARGET VARIABLE. Deterministically derived from ppv_mm_s. Including ppv_mm_s when predicting vibration_risk is direct label leakage."
+    }
+  },
+  "source_information": {
+    "category": "SYNTHETIC — programmatically generated",
+    "generator_file": "src/utils.py",
+    "generator_function": "create_sample_dataset",
+    "external_source": null,
+    "external_reference": null,
+    "real_world_basis": "Parameter distributions are inspired by published descriptions of shallow jackhammer blasting for railway slope excavation on the Konkan Railway corridor (Deccan Trap basalt / laterite geology) and DGMS PPV safety norms. No actual field measurement data is used.",
+    "data_collection_method": "Stochastic simulation with numpy random number generation (seed=42)"
+  },
+  "generation_methodology": {
+    "random_seed": 42,
+    "rock_class_probabilities": {"good_basalt": 0.35, "weathered_basalt": 0.40, "laterite": 0.25},
+    "ppv_formula": "PPV = K * (D / sqrt(Q))^(-alpha) where K and alpha depend on rock class",
+    "failure_label_method": "Logistic sigmoid applied to a weighted risk score of 7 factors plus Gaussian noise (sigma=0.12)",
+    "failure_label_note": "The slope_failure label is not measured from real events. It is generated by a heuristic risk score formula. Correlations with features are mathematical artefacts of the formula, not empirically validated engineering relationships.",
+    "vibration_risk_method": "Hard threshold: ppv_mm_s > 50 mm/s"
+  },
+  "data_quality": {
+    "missing_values": 0,
+    "duplicate_records": 0,
+    "infinite_values": 0,
+    "note": "Dataset is clean by construction (generator does not introduce missingness or true duplicates)"
+  },
+  "known_limitations": [
+    "Dataset is fully synthetic. It does not represent real field observations.",
+    "Feature correlations are mathematical consequences of the generation formula, not validated engineering causation.",
+    "The slope_failure label is generated by a heuristic logistic model — it may not reflect the true complexity of slope failure mechanisms.",
+    "ppv_mm_s is a computed intermediate value. Including it as a slope failure predictor requires explicit justification.",
+    "vibration_risk is deterministically derived from ppv_mm_s. Using ppv_mm_s when predicting vibration_risk is direct label leakage.",
+    "distance_to_structure_m influences PPV, so it has an indirect leakage relationship to vibration_risk.",
+    "No temporal, spatial or site-identifier information exists. Group-aware splitting is not applicable for this dataset.",
+    "Hole diameter has only three values (32, 34, 36 mm) — treat as categorical or low-cardinality numeric.",
+    "Rock classes are not labeled in the dataset (latent variable), so stratification by rock type is not possible."
+  ],
+  "usage_restrictions": [
+    "Must not be claimed as real field data or used to draw engineering conclusions.",
+    "Must not be presented as a validated dataset in scientific publications without explicit disclosure of its synthetic nature.",
+    "Suitable for: software testing, pipeline development, algorithm benchmarking on synthetic data, demonstration purposes."
+  ],
+  "stage": "Stage 1 — Dataset & Research Foundation"
+}

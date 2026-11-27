@@ -1,0 +1,94 @@
+======================================================================
+DATA QUALITY VALIDATION REPORT
+LLM-Assisted Predictive Analytics & Rule-Based Explanation System
+for Slope Failure
+======================================================================
+Dataset       : blast_data_v1
+Rows          : 5,000
+Columns       : 16
+Validated at  : 2026-11-27T06:33:59.004755
+Status        : ✓ VALID (no errors)
+Errors: 0 | Warnings: 0 | Info: 20
+
+── INFO (20) ─────────────────────────────────────────────────
+  [INFO]
+    Check   : missing_values
+    Details : No missing values found in any column.
+
+  [INFO]
+    Check   : duplicate_rows
+    Details : No exact duplicate rows found.
+
+  [INFO]
+    Check   : infinite_values
+    Details : No infinite values found in numeric columns.
+
+  [INFO] [slope_failure]
+    Check   : target_binary_encoding
+    Details : Binary encoding valid (0/1). Class distribution: 0=3,199 (64.0%), 1=1,801 (36.0%).
+
+  [INFO] [vibration_risk]
+    Check   : target_binary_encoding
+    Details : Binary encoding valid (0/1). Class distribution: 0=4,802 (96.0%), 1=198 (4.0%).
+
+  [INFO] [burden_m]
+    Check   : valid_range
+    Details : All values within expected range [0.0, None]. Observed: [0.6100, 2.5000].
+
+  [INFO] [spacing_m]
+    Check   : valid_range
+    Details : All values within expected range [0.0, None]. Observed: [0.7400, 3.0000].
+
+  [INFO] [hole_depth_m]
+    Check   : valid_range
+    Details : All values within expected range [0.0, None]. Observed: [0.8000, 1.8000].
+
+  [INFO] [hole_diameter_mm]
+    Check   : valid_range
+    Details : All values within expected range [0.0, None]. Observed: [32.0000, 36.0000].
+
+  [INFO] [num_holes]
+    Check   : valid_range
+    Details : All values within expected range [1, None]. Observed: [6.0000, 19.0000].
+
+  [INFO] [max_charge_per_delay_kg]
+    Check   : valid_range
+    Details : All values within expected range [0.0, None]. Observed: [0.1500, 1.4990].
+
+  [INFO] [total_charge_kg]
+    Check   : valid_range
+    Details : All values within expected range [0.0, None]. Observed: [0.9100, 9.5000].
+
+  [INFO] [specific_charge_kg_m3]
+    Check   : valid_range
+    Details : All values within expected range [0.0, None]. Observed: [0.2000, 2.5000].
+
+  [INFO] [slope_angle_deg]
+    Check   : valid_range
+    Details : All values within expected range [0.0, 90.0]. Observed: [30.0000, 80.0000].
+
+  [INFO] [rock_ucs_mpa]
+    Check   : valid_range
+    Details : All values within expected range [0.0, None]. Observed: [15.0000, 220.0000].
+
+  [INFO] [rock_rqd_percent]
+    Check   : valid_range
+    Details : All values within expected range [0.0, 100.0]. Observed: [5.0000, 100.0000].
+
+  [INFO] [distance_to_structure_m]
+    Check   : valid_range
+    Details : All values within expected range [0.0, None]. Observed: [5.0000, 50.0000].
+
+  [INFO] [ppv_mm_s]
+    Check   : valid_range
+    Details : All values within expected range [0.0, None]. Observed: [1.1500, 157.0700].
+
+  [INFO] [blast_type]
+    Check   : valid_categories
+    Details : All categories valid. Distribution: {'controlled': 3024, 'production': 1976}.
+
+  [INFO]
+    Check   : feature_target_separation
+    Details : Target columns present: ['slope_failure', 'vibration_risk']. Ensure these are excluded from model input features. See config/feature_policy.py for the per-task feature policy.
+
+======================================================================
