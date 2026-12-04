@@ -5,6 +5,16 @@ let trained = false;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
 
+function escapeHtml(value) {
+  if (value === null || value === undefined) return '';
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /* -- Navigation --------------------------------------------- */
 $$('.nav-link').forEach(link => {
   link.addEventListener('click', e => {
@@ -71,7 +81,10 @@ function hideLoader() { $('#loader').classList.add('hidden'); }
 
 function showStatus(el, type, msg) {
   const cls = type === 'ok' ? 'badge-success' : type === 'warn' ? 'badge-warn' : 'badge-danger';
-  el.innerHTML = `<div class="badge ${cls}">${msg}</div>`;
+  const badge = document.createElement('div');
+  badge.className = `badge ${cls}`;
+  badge.textContent = msg;
+  el.replaceChildren(badge);
 }
 
 /* -- Step Progress ------------------------------------------ */
@@ -152,7 +165,7 @@ function renderResults(results, bestModel) {
   card.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   $('#bestModelBadge').innerHTML =
-    `<div class="badge badge-success">🏆 Best model: ${bestModel} — Fβ = ${results[bestModel].fbeta_score.toFixed(4)}</div>`;
+    `<div class="badge badge-success">🏆 Best model: ${escapeHtml(bestModel)} — Fβ = ${results[bestModel].fbeta_score.toFixed(4)}</div>`;
 
   const tbody = $('#resultsBody');
   tbody.innerHTML = '';
@@ -161,7 +174,7 @@ function renderResults(results, bestModel) {
   for (const [name, r] of Object.entries(results)) {
     const tr = document.createElement('tr');
     if (name === bestModel) tr.classList.add('best');
-    tr.innerHTML = `<td>${name}</td>` + metrics.map(m => {
+    tr.innerHTML = `<td>${escapeHtml(name)}</td>` + metrics.map(m => {
       const v = r[m];
       return `<td>${v != null ? v.toFixed(4) : '—'}</td>`;
     }).join('');
@@ -426,14 +439,14 @@ async function loadLLMInsights() {
       const confPct = (r.confidence * 100).toFixed(0);
       return `
         <div class="rule-card ${cls}">
-          <div class="rule-conditions">IF ${r.conditions.join('\n   AND ')}</div>
+          <div class="rule-conditions">IF ${escapeHtml(r.conditions.join('\n   AND '))}</div>
           <div class="rule-meta">
-            THEN <span class="rule-pred ${cls}">${r.prediction}</span>
+            THEN <span class="rule-pred ${cls}">${escapeHtml(r.prediction)}</span>
             <span class="rule-conf">
               <span class="rule-conf-bar"><span class="rule-conf-fill" style="width:${confPct}%;background:var(--${cls === 'failure' ? 'red' : 'green'})"></span></span>
               ${confPct}%
             </span>
-            <span>· ${r.samples} samples</span>
+            <span>· ${escapeHtml(r.samples)} samples</span>
           </div>
         </div>`;
     }).join('');
@@ -444,21 +457,21 @@ async function loadLLMInsights() {
     const e = d.explanation;
     const cls = e.prediction === 'FAILURE' ? 'failure' : 'safe';
     const icon = e.prediction === 'FAILURE' ? '⚠️' : '✅';
-    let html = `<div class="expl-summary ${cls}">${icon} ${e.summary}</div>`;
+    let html = `<div class="expl-summary ${cls}">${icon} ${escapeHtml(e.summary)}</div>`;
 
     html += '<div class="expl-section-title">Risk Factor Analysis</div>';
     html += e.risk_factors.map(f => {
-      const levelCls = f.level.toLowerCase();
+      const levelCls = escapeHtml(String(f.level || '').toLowerCase());
       return `<div class="expl-factor">
-        <strong>${f.feature}</strong> = ${f.value}
-        <span class="expl-factor-level ${levelCls}">${f.level}</span>
-        <br>${f.explanation}
+        <strong>${escapeHtml(f.feature)}</strong> = ${escapeHtml(f.value)}
+        <span class="expl-factor-level ${levelCls}">${escapeHtml(f.level)}</span>
+        <br>${escapeHtml(f.explanation)}
       </div>`;
     }).join('');
 
     if (e.recommendations.length) {
       html += '<div class="expl-section-title">Actionable Recommendations</div>';
-      html += e.recommendations.map(r => `<div class="expl-rec">${r}</div>`).join('');
+      html += e.recommendations.map(r => `<div class="expl-rec">${escapeHtml(r)}</div>`).join('');
     }
 
     $('#sampleExplanation').innerHTML = html;
@@ -505,7 +518,10 @@ $('#riskAssessmentForm').addEventListener('submit', async e => {
     });
     const d = await res.json();
     if (!d.ok) {
-      $('#riskAssessmentOutput').innerHTML = `<div class="badge badge-danger">❌ ${d.message}</div>`;
+      const errBadge = document.createElement('div');
+      errBadge.className = 'badge badge-danger';
+      errBadge.textContent = `❌ ${d.message || 'Risk assessment failed'}`;
+      $('#riskAssessmentOutput').replaceChildren(errBadge);
     } else {
       renderRiskAssessment(d);
       riskHistory.unshift({
@@ -517,11 +533,14 @@ $('#riskAssessmentForm').addEventListener('submit', async e => {
       if (riskHistory.length > 5) riskHistory.pop();
       $('#riskHistoryWrap').classList.remove('hidden');
       $('#riskHistoryList').innerHTML = riskHistory.map(h =>
-        `<div class="expl-rec">${h.time} — <strong>${h.label}</strong> (${h.risk}) · Prob: ${(h.prob * 100).toFixed(1)}%</div>`
+        `<div class="expl-rec">${escapeHtml(h.time)} — <strong>${escapeHtml(h.label)}</strong> (${escapeHtml(h.risk)}) · Prob: ${(Number(h.prob) * 100).toFixed(1)}%</div>`
       ).join('');
     }
   } catch (err) {
-    $('#riskAssessmentOutput').innerHTML = `<div class="badge badge-danger">❌ Risk assessment request failed</div>`;
+    const errBadge = document.createElement('div');
+    errBadge.className = 'badge badge-danger';
+    errBadge.textContent = '❌ Risk assessment request failed';
+    $('#riskAssessmentOutput').replaceChildren(errBadge);
   }
   hideLoader();
 });
@@ -533,50 +552,50 @@ function renderRiskAssessment(d) {
   const cls = p.predicted_label === 'FAILURE' ? 'failure' : 'safe';
   const icon = p.predicted_label === 'FAILURE' ? '⚠️' : '✅';
   const modeBadge = llm.llm_available
-    ? `<span class="badge badge-success">LLM: ${llm.model}</span>`
+    ? `<span class="badge badge-success">LLM: ${escapeHtml(llm.model)}</span>`
     : `<span class="badge badge-warn">Deterministic Fallback (LLM Offline)</span>`;
 
   let html = `
     <div class="expl-summary ${cls}">
-      ${icon} <strong>${p.predicted_label}</strong> (${p.risk_category}) —
-      Calibrated Probability: <strong>${(p.calibrated_failure_probability * 100).toFixed(2)}%</strong> |
-      Validation Threshold: <strong>${(p.decision_threshold * 100).toFixed(2)}%</strong> |
-      Margin: <strong>${p.threshold_margin >= 0 ? '+' : ''}${p.threshold_margin}</strong>
+      ${icon} <strong>${escapeHtml(p.predicted_label)}</strong> (${escapeHtml(p.risk_category)}) —
+      Calibrated Probability: <strong>${(Number(p.calibrated_failure_probability) * 100).toFixed(2)}%</strong> |
+      Validation Threshold: <strong>${(Number(p.decision_threshold) * 100).toFixed(2)}%</strong> |
+      Margin: <strong>${Number(p.threshold_margin) >= 0 ? '+' : ''}${escapeHtml(p.threshold_margin)}</strong>
     </div>
     <div style="margin-bottom:12px">${modeBadge}
-      <span class="badge" style="margin-left:8px">Uncertainty: ${r.uncertainty_information.uncertainty_level}</span>
+      <span class="badge" style="margin-left:8px">Uncertainty: ${escapeHtml(r.uncertainty_information.uncertainty_level)}</span>
     </div>`;
 
   if (r.warning_indicators && r.warning_indicators.length) {
     html += '<div class="expl-section-title">Warning Indicators</div>';
-    html += r.warning_indicators.map(w => `<div class="expl-rec">⚠️ ${w}</div>`).join('');
+    html += r.warning_indicators.map(w => `<div class="expl-rec">⚠️ ${escapeHtml(w)}</div>`).join('');
   }
 
   const contribs = d.model_explanation.top_model_contributions || [];
   if (contribs.length) {
     html += '<div class="expl-section-title">Important Model Factors</div>';
     html += contribs.map(c =>
-      `<div class="expl-factor"><strong>${c.feature}</strong> = ${c.value} · Contribution: ${c.model_contribution} (${c.direction})</div>`
+      `<div class="expl-factor"><strong>${escapeHtml(c.feature)}</strong> = ${escapeHtml(c.value)} · Contribution: ${escapeHtml(c.model_contribution)} (${escapeHtml(c.direction)})</div>`
     ).join('');
   }
 
   html += '<div class="expl-section-title">Triggered Rules</div>';
   html += r.triggered_rules.map(rule =>
     `<div class="rule-card ${rule.severity === 'HIGH' ? 'failure' : 'safe'}">
-      <div class="rule-conditions">[${rule.rule_type}] ${rule.rule_id}: ${rule.condition}</div>
-      <div class="rule-meta">${rule.reason}</div>
+      <div class="rule-conditions">[${escapeHtml(rule.rule_type)}] ${escapeHtml(rule.rule_id)}: ${escapeHtml(rule.condition)}</div>
+      <div class="rule-meta">${escapeHtml(rule.reason)}</div>
     </div>`
   ).join('');
 
   const sec = llm.sections;
   html += `
     <div class="expl-section-title">Structured Risk Explanation</div>
-    <div class="expl-factor"><strong>A. Prediction Summary:</strong> ${sec.prediction_summary}</div>
-    <div class="expl-factor"><strong>B. Risk Interpretation:</strong> ${sec.risk_interpretation}</div>
-    <div class="expl-factor"><strong>C. Important Factors:</strong> ${sec.important_factors}</div>
-    <div class="expl-factor"><strong>D. Rule-Based Warnings:</strong> ${sec.rule_based_warnings}</div>
-    <div class="expl-factor"><strong>E. Recommendations:</strong> ${sec.recommendations}</div>
-    <div class="expl-factor"><strong>F. Limitations:</strong> ${sec.limitations}</div>`;
+    <div class="expl-factor"><strong>A. Prediction Summary:</strong> ${escapeHtml(sec.prediction_summary)}</div>
+    <div class="expl-factor"><strong>B. Risk Interpretation:</strong> ${escapeHtml(sec.risk_interpretation)}</div>
+    <div class="expl-factor"><strong>C. Important Factors:</strong> ${escapeHtml(sec.important_factors)}</div>
+    <div class="expl-factor"><strong>D. Rule-Based Warnings:</strong> ${escapeHtml(sec.rule_based_warnings)}</div>
+    <div class="expl-factor"><strong>E. Recommendations:</strong> ${escapeHtml(sec.recommendations)}</div>
+    <div class="expl-factor"><strong>F. Limitations:</strong> ${escapeHtml(sec.limitations)}</div>`;
 
   $('#riskAssessmentOutput').innerHTML = html;
 }

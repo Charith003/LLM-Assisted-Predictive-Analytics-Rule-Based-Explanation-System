@@ -7,13 +7,17 @@ Responsibilities:
 1. Assemble a clean, self-contained JSON context from ML outputs, rule-engine
    findings, model-specific explanations, sanitized input features, model
    limitations, and dataset provenance.
-2. Never generate or modify ML predictions, probabilities, or thresholds.
-3. Never include raw training or test datasets, test observations, or test labels.
+2. Validate categorical inputs (blast_type) against DEFAULT_VALID_CATEGORIES.
+3. Escape literal context delimiters in string inputs to prevent prompt-delimiter breakout.
+4. Never generate or modify ML predictions, probabilities, or thresholds.
+5. Never include raw training or test datasets, test observations, or test labels.
 """
 
 from __future__ import annotations
 
 from typing import Any, Dict, List
+
+from src.data.validator import DEFAULT_VALID_CATEGORIES
 
 ALLOWED_CONTEXT_INPUT_FIELDS: List[str] = [
     "burden_m",
@@ -45,14 +49,19 @@ DEFAULT_MODEL_LIMITATIONS: List[str] = [
     "Trained on synthetic data only; not validated against real-world geotechnical field observations.",
     "Probability calibration (Platt/sigmoid scaling) is fitted on synthetic training folds.",
     "Feature contributions reflect mathematical behavior on the model decision boundary, not physical causation.",
+    "Prototype-derived indicators are experimental heuristics, not certified engineering factors of safety.",
     "Research prototype only; not a certified geotechnical safety assessment tool.",
 ]
 
 
 def _sanitize_value(val: Any) -> Any:
-    """Sanitize user-supplied values to prevent oversized strings or control-character injection."""
+    """
+    Sanitize user-supplied values: strip non-printable control characters,
+    escape angle-bracket delimiters, and cap string length.
+    """
     if isinstance(val, str):
         cleaned = "".join(ch for ch in val if ch.isprintable())
+        cleaned = cleaned.replace("<", "&lt;").replace(">", "&gt;")
         return cleaned[:64]
     return val
 
@@ -77,8 +86,18 @@ class ContextBuilder:
         Assemble the structured context dictionary without altering ML outputs
         or exposing any training/test dataset rows.
         """
+        if "blast_type" in raw_input and raw_input["blast_type"] is not None:
+            if not isinstance(raw_input["blast_type"], str):
+                raise ValueError("Unsupported blast_type: must be a string.")
+            btype = raw_input["blast_type"].strip().lower()
+            allowed = DEFAULT_VALID_CATEGORIES["blast_type"]
+            if btype not in allowed:
+                raise ValueError(f"Unsupported blast_type '{btype[:32]}'; must be one of {allowed}.")
+
         sanitized_inputs = {
-            k: _sanitize_value(raw_input[k])
+            k: _sanitize_value(
+                raw_input[k].strip().lower() if k == "blast_type" and isinstance(raw_input[k], str) else raw_input[k]
+            )
             for k in ALLOWED_CONTEXT_INPUT_FIELDS
             if k in raw_input
         }
@@ -104,11 +123,12 @@ class ContextBuilder:
             "ml_prediction": ml_summary,
             "rule_engine_assessment": {
                 "predicted_risk_category": rule_engine_result.get("predicted_risk_category"),
+                "risk_category_note": rule_engine_result.get("risk_category_note"),
                 "triggered_rules": rule_engine_result.get("triggered_rules", []),
                 "warning_indicators": rule_engine_result.get("warning_indicators", []),
                 "missing_measurements": rule_engine_result.get("missing_measurements", []),
                 "invalid_measurements": rule_engine_result.get("invalid_measurements", []),
-                "engineered_indicators": rule_engine_result.get("engineered_indicators", {}),
+                "prototype_derived_indicators": rule_engine_result.get("prototype_derived_indicators", {}),
                 "uncertainty_information": rule_engine_result.get("uncertainty_information", {}),
             },
             "input_feature_values": sanitized_inputs,

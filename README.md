@@ -233,12 +233,12 @@ Or with coverage:
 pytest --cov=src --cov=config --cov-report=term-missing
 ```
 
-Test files (130 tests total):
+Test files (141 tests total):
 
 | File | Tests | Focus |
 |------|-------|-------|
-| `tests/test_rule_engine.py` | 6 | Stage 3 deterministic rule engine: valid inputs, missing/invalid measurements, boundary conditions, multiple prototype rules, determinism |
-| `tests/test_llm_integration.py` | 15 | Stage 3 LLM service (mocked OpenAI SDK, timeouts, rate limits, malformed JSON, fallback), context builder, prompt injection resistance, `/api/risk-assessment` API |
+| `tests/test_rule_engine.py` | 10 | Stage 3 deterministic rule engine: valid inputs, missing/invalid/non-integer measurements, boundary values, prototype-derived indicator units/notes, risk-category clarification, determinism |
+| `tests/test_llm_integration.py` | 22 | Stage 3 LLM service (mocked OpenAI SDK, timeouts, rate limits, malformed/extra-key/oversized JSON, fallback), context builder, delimiter/prompt-injection resistance, XSS escaping, server rate/size/auth controls, `/api/risk-assessment` API |
 | `tests/test_ml_engine.py` | 19 | Stage 2 ML engine: fold-level CV & calibration preprocessing isolation, validation threshold tuning, strict holdout protection, full metric suite, linear/tree-path/fallback explainability, bundle serialization |
 | `tests/test_dashboard_integration.py` | 21 | Integration with app.py, unified Stage 2 MLEngine `api_train()`, non-refitting Stage 2 bundle loader, validation-only ROC/LLM sampling, validation-based model selection integrity, zero test-set leakage |
 | `tests/test_data_loading.py` | 11 | File loading, column checks, file error handling |
@@ -246,7 +246,7 @@ Test files (130 tests total):
 | `tests/test_data_quality.py` | 13 | Missing values, duplicates, infinite values, variance |
 | `tests/test_preprocessing.py` | 19 | Pipeline splits, feature engineering, division-by-zero guards, OHE tolerance |
 | `tests/test_leakage.py` | 15 | Target leakage prevention, train/test separation, reproducibility |
-| **Total** | **130** | **100% passing across Python 3.10.8 test suite** |
+| **Total** | **141** | **141 passed, 0 failed, 0 skipped in 333.03s (Python 3.10.8; 1 joblib physical-core count UserWarning)** |
 
 ---
 
@@ -364,8 +364,10 @@ User Input → Preprocessing → ML Prediction → Model Explanation → Rule En
 4. **Risk Assessment API & Frontend (`POST /api/risk-assessment`, `static/index.html`, `static/app.js`):**
    - Interactive **Risk Assessment** tab on the LLM Insights page displays predicted risk category, calibrated probability, decision threshold, model contributions, triggered rules, 6-section LLM/fallback explanation, warnings, uncertainty, and session assessment history.
 
-### Configuration & Testing
+### Configuration & Secure Deployment
 - Copy `.env.example` to `.env` and set `OPENAI_API_KEY` (optional; system remains fully functional in deterministic fallback mode without a key).
+- **Localhost Default:** `app.py` binds to `127.0.0.1` (`APP_HOST=127.0.0.1`) by default.
+- **Public Deployment Protections:** Binding to a non-loopback address (e.g., `APP_HOST=0.0.0.0`) requires `APP_API_TOKEN` to be configured; `POST /api/risk-assessment` enforces `X-API-Key` / `Authorization: Bearer` authentication, request-body size limits (`MAX_REQUEST_BODY_BYTES=65536`), and sliding-window rate limiting (`RISK_RATE_LIMIT_MAX=30` per `60s`).
 - Run all automated tests (mocked LLM, no live API calls required):
   ```powershell
   python -m pytest tests -v
@@ -379,7 +381,7 @@ User Input → Preprocessing → ML Prediction → Model Explanation → Rule En
 |-----------|:------:|-------|
 | **Stage 1 — Data Pipeline, Validation & Leakage Prevention** | ✅ COMPLETE | 84 passing tests, zero leakage, strict validation model selection |
 | **Stage 2 — Advanced Machine Learning Engine** | ✅ COMPLETE | 109 passing tests, unified `MLEngine` `api_train()`, fold-isolated CV & calibration, holdout protection, non-refitting `app.py` integration |
-| **Stage 3 — LLM Integration & Rule-Based Explanations** | ✅ COMPLETE | 130 passing tests, deterministic rule engine, OpenAI SDK + fallback, prompt-injection defense, `POST /api/risk-assessment`, interactive frontend |
+| **Stage 3 — LLM Integration & Rule-Based Explanations** | ✅ COMPLETE | 141 passing tests (0 failed, 0 skipped, 1 joblib warning), XSS-safe UI, hardened prompt boundaries, strict input/output validation, prototype-indicator & risk-category clarifications, localhost/rate/size/auth controls |
 
 ---
 

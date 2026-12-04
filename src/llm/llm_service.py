@@ -142,26 +142,46 @@ class LLMService:
         return OpenAI(api_key=self.api_key, timeout=self.timeout_seconds)
 
     def _validate_llm_json(self, raw_content: Optional[str]) -> Dict[str, str]:
-        """Validate that the LLM output is valid JSON containing all 6 required sections."""
+        """
+        Validate that the LLM output is valid JSON containing exact required keys,
+        string values only, and within strict per-section and total size limits.
+        """
+        MAX_SECTION_CHARS = 2000
+        MAX_TOTAL_CHARS = 10000
+
         if not raw_content or not isinstance(raw_content, str):
             raise ValueError("Empty or non-string LLM response")
+
+        if len(raw_content) > MAX_TOTAL_CHARS * 2:
+            raise ValueError("Raw LLM response exceeds maximum allowed size")
 
         data = json.loads(raw_content)
         if not isinstance(data, dict):
             raise ValueError("LLM response JSON must be an object")
 
+        expected_keys = set(REQUIRED_LLM_SECTIONS)
+        actual_keys = set(data.keys())
+        if actual_keys != expected_keys:
+            raise ValueError(
+                f"LLM response keys mismatch: expected {sorted(expected_keys)}, got {sorted(actual_keys)}"
+            )
+
         validated: Dict[str, str] = {}
+        total_chars = 0
         for key in REQUIRED_LLM_SECTIONS:
-            if key not in data or data[key] is None:
-                raise ValueError(f"Missing required LLM section '{key}'")
             val = data[key]
-            if isinstance(val, (list, dict)):
-                text = json.dumps(val)
-            else:
-                text = str(val).strip()
+            if not isinstance(val, str):
+                raise ValueError(f"LLM section '{key}' must be a string, got {type(val).__name__}")
+            text = val.strip()
             if not text:
                 raise ValueError(f"Empty required LLM section '{key}'")
+            if len(text) > MAX_SECTION_CHARS:
+                raise ValueError(f"LLM section '{key}' exceeds max length ({MAX_SECTION_CHARS} chars)")
+            total_chars += len(text)
             validated[key] = text
+
+        if total_chars > MAX_TOTAL_CHARS:
+            raise ValueError(f"Total LLM explanation exceeds max length ({MAX_TOTAL_CHARS} chars)")
 
         return validated
 

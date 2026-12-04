@@ -26,7 +26,11 @@ from src.utils import create_sample_dataset, calculate_ppv
 from src.data.loader import DataLoader
 from src.data.preprocessing import PreprocessingPipeline
 from src.ml_engine import MLEngine, _compute_single_tree_path_contributions
-from src.explanation.rule_engine import RuleEngine, REQUIRED_RAW_INPUT_FIELDS
+from src.explanation.rule_engine import (
+    RuleEngine,
+    REQUIRED_RAW_INPUT_FIELDS,
+    validate_raw_inputs,
+)
 from src.llm import ContextBuilder, LLMService
 from src.llm_workflow import (
     get_feature_suggestions, extract_rules_from_tree,
@@ -36,6 +40,9 @@ from src.llm_workflow import (
 import io
 import base64
 import os
+import threading
+import time
+from collections import deque
 
 import matplotlib
 matplotlib.use("Agg")
@@ -48,7 +55,63 @@ for d in [RAW_DATA_DIR, PROCESSED_DATA_DIR]:
 STATIC_DIR = Path(__file__).parent / "static"
 MODELS_DIR = Path(__file__).parent / "models"
 RESULTS_DIR = Path(__file__).parent / "results"
-PORT = 8080
+HOST = os.environ.get("APP_HOST", "127.0.0.1").strip() or "127.0.0.1"
+PORT = int(os.environ.get("APP_PORT", "8080"))
+MAX_JSON_BODY_BYTES = int(os.environ.get("MAX_REQUEST_BODY_BYTES", "65536"))
+MAX_UPLOAD_BODY_BYTES = int(os.environ.get("MAX_UPLOAD_BODY_BYTES", str(10 * 1024 * 1024)))
+RISK_RATE_LIMIT_MAX = int(os.environ.get("RISK_RATE_LIMIT_MAX", "30"))
+RISK_RATE_LIMIT_WINDOW_SEC = float(os.environ.get("RISK_RATE_LIMIT_WINDOW_SEC", "60"))
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+class SlidingWindowRateLimiter:
+    """Thread-safe per-client sliding-window rate limiter."""
+
+    def __init__(self, max_requests: int = 30, window_seconds: float = 60.0):
+        self.max_requests = max_requests
+        self.window_seconds = window_seconds
+        self._hits: dict = {}
+        self._lock = threading.Lock()
+
+    def allow(self, client_key: str) -> bool:
+        now = time.monotonic()
+        cutoff = now - self.window_seconds
+        with self._lock:
+            q = self._hits.setdefault(client_key, deque())
+            while q and q[0] < cutoff:
+                q.popleft()
+            if len(q) >= self.max_requests:
+                return False
+            q.append(now)
+            return True
+
+
+RISK_RATE_LIMITER = SlidingWindowRateLimiter(
+    max_requests=RISK_RATE_LIMIT_MAX,
+    window_seconds=RISK_RATE_LIMIT_WINDOW_SEC,
+)
+
+
+def is_authorized_for_risk_assessment(headers) -> bool:
+    """
+    Require an API token when bound publicly (non-loopback) or when APP_API_TOKEN is set.
+    Localhost development without APP_API_TOKEN remains accessible locally.
+    """
+    configured_token = os.environ.get("APP_API_TOKEN", "").strip()
+    is_public_bind = HOST not in LOOPBACK_HOSTS
+
+    if not configured_token:
+        return not is_public_bind
+
+    provided = ""
+    if headers:
+        provided = headers.get("X-API-Key", "").strip()
+        if not provided:
+            auth_hdr = headers.get("Authorization", "").strip()
+            if auth_hdr.lower().startswith("bearer "):
+                provided = auth_hdr[7:].strip()
+
+    return bool(provided) and provided == configured_token
 
 # ── Global state ───────────────────────────────────────────────────────────
 STATE = {
@@ -653,29 +716,26 @@ def api_risk_assessment(body: str, llm_service: LLMService = None):
     if not isinstance(raw_input, dict):
         return {"ok": False, "message": "Input measurements must be a JSON object."}
 
-    # Pre-check missing/invalid fields using RuleEngine's validator logic before pipeline.transform
-    # so we return clear validation errors rather than crashing on NaN/missing columns
-    missing = [f for f in REQUIRED_RAW_INPUT_FIELDS if f not in raw_input or raw_input[f] is None or raw_input[f] == ""]
-    if missing:
+    # Enforce complete input validation (missing, non-finite, integer constraints,
+    # DEFAULT_VALID_RANGES, DEFAULT_VALID_CATEGORIES) BEFORE preprocessing, ML, or LLM.
+    validation = validate_raw_inputs(raw_input)
+    if not validation["valid"]:
+        parts = []
+        if validation["missing_measurements"]:
+            parts.append(f"Missing: {', '.join(validation['missing_measurements'])}")
+        if validation["invalid_measurements"]:
+            bad_desc = ", ".join(
+                f"{item['field']} ({item['reason']})" for item in validation["invalid_measurements"]
+            )
+            parts.append(f"Invalid: {bad_desc}")
         return {
             "ok": False,
-            "message": f"Missing required input measurement(s): {', '.join(missing)}",
-            "missing_measurements": missing,
+            "message": "Input validation failed. " + " | ".join(parts),
+            "missing_measurements": validation["missing_measurements"],
+            "invalid_measurements": validation["invalid_measurements"],
         }
 
-    raw_row = {f: raw_input[f] for f in REQUIRED_RAW_INPUT_FIELDS}
-    # Coerce numeric fields safely
-    for f in REQUIRED_RAW_INPUT_FIELDS:
-        if f == "blast_type":
-            raw_row[f] = str(raw_row[f]).strip().lower()
-        else:
-            try:
-                val = float(raw_row[f])
-                if not np.isfinite(val):
-                    raise ValueError("Non-finite")
-                raw_row[f] = val
-            except (TypeError, ValueError):
-                return {"ok": False, "message": f"Invalid numeric measurement for '{f}': {raw_input[f]}"}
+    raw_row = validation["cleaned_row"]
 
     raw_df = pd.DataFrame([raw_row])
     pipeline = STATE["pipeline"]
@@ -784,23 +844,48 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         path = urllib.parse.urlparse(self.path).path
 
+        try:
+            length = int(self.headers.get('Content-Length', 0))
+        except (TypeError, ValueError):
+            return self._json_response({"ok": False, "message": "Invalid Content-Length header."}, code=400)
+
+        if length < 0:
+            return self._json_response({"ok": False, "message": "Invalid Content-Length header."}, code=400)
+
         if path == "/api/upload_data":
+            if length > MAX_UPLOAD_BODY_BYTES:
+                return self._json_response({"ok": False, "message": "Upload exceeds maximum allowed size."}, code=413)
             result = api_upload_data(self)
             return self._json_response(result)
 
+        if length > MAX_JSON_BODY_BYTES:
+            return self._json_response(
+                {"ok": False, "message": f"Request body exceeds max size ({MAX_JSON_BODY_BYTES} bytes)."},
+                code=413,
+            )
+
         if path == "/api/train":
-            length = int(self.headers.get('Content-Length', 0))
-            body = self.rfile.read(length).decode()
+            body = self.rfile.read(length).decode("utf-8", errors="replace")
             result = api_train(body)
             return self._json_response(result)
 
         if path in ("/api/risk-assessment", "/api/risk_assessment"):
-            length = int(self.headers.get('Content-Length', 0))
-            body = self.rfile.read(length).decode()
+            if not is_authorized_for_risk_assessment(self.headers):
+                return self._json_response(
+                    {"ok": False, "message": "Unauthorized: valid API token required for risk assessment."},
+                    code=403,
+                )
+            client_ip = self.client_address[0] if self.client_address else "unknown"
+            if not RISK_RATE_LIMITER.allow(client_ip):
+                return self._json_response(
+                    {"ok": False, "message": "Rate limit exceeded for risk assessment. Please try again later."},
+                    code=429,
+                )
+            body = self.rfile.read(length).decode("utf-8", errors="replace")
             result = api_risk_assessment(body)
             return self._json_response(result)
 
-        self._json_response({"ok": False, "message": "Unknown endpoint"})
+        self._json_response({"ok": False, "message": "Unknown endpoint"}, code=404)
 
     def _json_response(self, data, code=200):
         self.send_response(code)
@@ -814,14 +899,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 # ── Main ───────────────────────────────────────────────────────────────────
 if __name__ == "__main__":
-    server = http.server.HTTPServer(("", PORT), Handler)
-    url = f"http://localhost:{PORT}"
+    if HOST not in LOOPBACK_HOSTS and not os.environ.get("APP_API_TOKEN", "").strip():
+        raise RuntimeError(
+            "Refusing to bind publicly without APP_API_TOKEN configured. "
+            "Set APP_API_TOKEN or bind to 127.0.0.1 for local development."
+        )
+    server = http.server.HTTPServer((HOST, PORT), Handler)
+    url = f"http://{HOST}:{PORT}"
     print(f"\n{'='*50}")
     print(f"  BISF Prediction System")
     print(f"  Running at: {url}")
     print(f"  Press Ctrl+C to stop")
     print(f"{'='*50}\n")
-    webbrowser.open(url)
+    if HOST in LOOPBACK_HOSTS:
+        webbrowser.open(url)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
