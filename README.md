@@ -347,7 +347,7 @@ The Stage 2 Machine Learning Engine (`src/ml_engine.py`) provides an institution
 ## Project Structure
 
 ```
-Project2/
+Project/
 ├── app.py                         ← Web application (preserved & hardened)
 ├── requirements.txt               ← Dependencies
 ├── pyproject.toml                 ← Pytest configuration
