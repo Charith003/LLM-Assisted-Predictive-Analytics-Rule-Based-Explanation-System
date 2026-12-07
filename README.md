@@ -127,8 +127,6 @@ Final Risk Assessment JSON & Interactive Dashboard UI
 ## Installation
 
 ```bash
-# Clone or extract the project
-cd "e:/Current Projects/Project2/Project2"
 
 # Create a virtual environment (recommended)
 python -m venv .venv
@@ -268,7 +266,7 @@ All division operations include a `1e-6` guard to prevent division by zero.
 
 ```bash
 # Start the web UI
-cd "e:/Current Projects/Project2/Project2"
+cd "Project"
 python app.py
 # Browser opens automatically at http://localhost:8080
 ```
@@ -283,7 +281,6 @@ Steps:
 ## Running Tests
 
 ```bash
-cd "e:/Current Projects/Project2/Project2"
 pytest
 ```
 
@@ -429,7 +426,6 @@ User Input → Preprocessing → ML Prediction → Model Explanation → Rule En
 - **Reproducible Installation:**
   ```powershell
   python -m venv .venv
-  .\.venv\Scripts\Activate.ps1
   pip install -r requirements.txt
   ```
 - **Model Artifact Generation (if regenerating):**
@@ -456,9 +452,9 @@ User Input → Preprocessing → ML Prediction → Model Explanation → Rule En
 
 | Milestone | Status | Notes |
 |-----------|:------:|-------|
-| **Stage 1 — Data Pipeline, Validation & Leakage Prevention** | ✅ COMPLETE | 84 passing tests, zero leakage, strict validation model selection |
-| **Stage 2 — Advanced Machine Learning Engine** | ✅ COMPLETE | 109 passing tests, unified `MLEngine` `api_train()`, fold-isolated CV & calibration, holdout protection, non-refitting `app.py` integration |
-| **Stage 3 — LLM Integration & Rule-Based Explanations** | ✅ COMPLETE | 143 passing tests (Python 3.10.8; `cgi`-free for Python 3.13+), XSS-safe UI, hardened prompt boundaries, strict input/output validation, HTTP E2E verified, localhost/rate/size/auth/path-traversal controls *(live OpenAI call NOT VERIFIED offline without key)* |
+| **Stage 1 — Data Pipeline, Validation & Leakage Prevention** |  COMPLETE | 84 passing tests, zero leakage, strict validation model selection |
+| **Stage 2 — Advanced Machine Learning Engine** |  COMPLETE | 109 passing tests, unified `MLEngine` `api_train()`, fold-isolated CV & calibration, holdout protection, non-refitting `app.py` integration |
+| **Stage 3 — LLM Integration & Rule-Based Explanations** |  COMPLETE | 143 passing tests (Python 3.10.8; `cgi`-free for Python 3.13+), XSS-safe UI, hardened prompt boundaries, strict input/output validation, HTTP E2E verified, localhost/rate/size/auth/path-traversal controls *(live OpenAI call NOT VERIFIED offline without key)* |
 
 ---
 
