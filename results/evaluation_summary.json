@@ -1,4 +1,11 @@
 {
+  "environment_metadata": {
+    "python_version": "3.10.8",
+    "scikit_learn_version": "1.4.2",
+    "numpy_version": "1.26.4",
+    "pandas_version": "2.2.2",
+    "joblib_version": "1.4.2"
+  },
   "best_model_name": "Logistic Regression",
   "optimal_threshold": 0.16,
   "cv_results": {

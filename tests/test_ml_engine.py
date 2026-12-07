@@ -210,15 +210,41 @@ class TestMLEngine:
         assert "calibrated_models" in loaded_bundle
         assert "optimal_thresholds" in loaded_bundle
         assert "partition_metadata" in loaded_bundle
+        assert "environment_metadata" in loaded_bundle
+        assert loaded_bundle["environment_metadata"]["scikit_learn_version"] is not None
         assert len(loaded_bundle["partition_metadata"]["train_indices"]) == 3500
         assert len(loaded_bundle["partition_metadata"]["val_indices"]) == 750
         assert len(loaded_bundle["partition_metadata"]["test_indices"]) == 750
 
         with open(results_path, "r", encoding="utf-8") as f:
             summary = json.load(f)
+            assert "environment_metadata" in summary
             assert "best_model_name" in summary
             assert "validation_metrics" in summary
             assert "test_metrics" in summary
+
+    def test_load_bundle_rejects_missing_model_reference_or_sklearn_mismatch(self, trained_engine, tmp_path):
+        """Verify load_bundle validates model references, fitted pipeline, and sklearn version."""
+        res = trained_engine.save_artifacts()
+        bundle = MLEngine.load_bundle(res["bundle_path"])
+
+        # 1. Version mismatch
+        bad_ver = dict(bundle)
+        bad_ver["environment_metadata"] = {"scikit_learn_version": "9.9.9"}
+        p1 = tmp_path / "bad_ver.pkl"
+        with open(p1, "wb") as f:
+            pickle.dump(bad_ver, f)
+        with pytest.raises(ValueError, match="version mismatch"):
+            MLEngine.load_bundle(p1)
+
+        # 2. Missing model reference in calibrated_models
+        bad_ref = dict(bundle)
+        bad_ref["best_model_name"] = "NonExistentModel"
+        p2 = tmp_path / "bad_ref.pkl"
+        with open(p2, "wb") as f:
+            pickle.dump(bad_ref, f)
+        with pytest.raises(ValueError, match="missing from calibrated_models"):
+            MLEngine.load_bundle(p2)
 
     def test_calibration_fold_preprocessing_isolation(self, trained_engine):
         """Verify CalibratedClassifierCV uses fold-specific Pipeline preprocessing."""

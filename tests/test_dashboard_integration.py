@@ -465,3 +465,31 @@ class TestDashboardIntegration:
 
         assert app.load_stage2_bundle_into_state(bad_path) is False
         assert app.STATE["stage2_active"] is False
+
+    def test_upload_data_multipart_without_cgi(self, tmp_path, monkeypatch):
+        """Verify api_upload_data parses multipart CSV uploads without the deprecated cgi module."""
+        import io
+        from types import SimpleNamespace
+
+        app_src = (PROJECT_ROOT / "app.py").read_text(encoding="utf-8")
+        assert "import cgi" not in app_src
+
+        boundary = "----TestBoundary123"
+        csv_content = b"burden_m,spacing_m\n1.5,1.8\n"
+        body = (
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="csvfile"; filename="test.csv"\r\n'
+            f"Content-Type: text/csv\r\n\r\n"
+        ).encode("utf-8") + csv_content + f"\r\n--{boundary}--\r\n".encode("utf-8")
+
+        fake_handler = SimpleNamespace(
+            headers={
+                "Content-Type": f"multipart/form-data; boundary={boundary}",
+                "Content-Length": str(len(body)),
+            },
+            rfile=io.BytesIO(body),
+        )
+        monkeypatch.setattr(app, "RAW_DATA_DIR", tmp_path)
+        res = app.api_upload_data(fake_handler)
+        assert res["ok"] is True
+        assert (tmp_path / "blast_data.csv").read_bytes() == csv_content

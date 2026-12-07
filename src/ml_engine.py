@@ -974,8 +974,20 @@ class MLEngine:
             "test_indices": list(self.X_test.index),
         }
 
+        import joblib
+        import sklearn
+
+        environment_metadata = {
+            "python_version": sys.version.split()[0],
+            "scikit_learn_version": sklearn.__version__,
+            "numpy_version": np.__version__,
+            "pandas_version": pd.__version__,
+            "joblib_version": joblib.__version__,
+        }
+
         bundle = {
             "stage": "Stage 2 ML Engine",
+            "environment_metadata": environment_metadata,
             "best_model_name": self.best_model_name,
             "pipeline": self.pipeline,
             "feature_names": self.feature_names,
@@ -994,6 +1006,7 @@ class MLEngine:
             pickle.dump(bundle, f)
 
         summary = {
+            "environment_metadata": environment_metadata,
             "best_model_name": self.best_model_name,
             "optimal_threshold": self.optimal_thresholds.get(self.best_model_name, 0.5),
             "cv_results": self.cv_results,
@@ -1010,12 +1023,29 @@ class MLEngine:
 
     @classmethod
     def load_bundle(cls, bundle_path: Union[str, Path]) -> Dict[str, Any]:
-        """Load a serialized model bundle with strict schema and partition-metadata validation."""
+        """
+        Load a serialized model bundle with strict schema, partition-metadata,
+        model-reference, and scikit-learn version compatibility validation.
+        """
+        import sklearn
+
         bundle_path = Path(bundle_path)
         if not bundle_path.exists():
             raise FileNotFoundError(f"Model bundle not found: {bundle_path}")
-        with open(bundle_path, "rb") as f:
-            bundle = pickle.load(f)
+
+        try:
+            with open(bundle_path, "rb") as f:
+                bundle = pickle.load(f)
+        except (AttributeError, ModuleNotFoundError, pickle.UnpicklingError, EOFError, TypeError) as exc:
+            raise ValueError(
+                f"Incompatible or corrupted model artifact ({type(exc).__name__}: {exc}). "
+                f"Current runtime: Python {sys.version.split()[0]}, scikit-learn {sklearn.__version__}. "
+                "Install pinned requirements (scikit-learn==1.4.2) or regenerate the bundle via "
+                "'python scripts/run_stage2_training.py'."
+            ) from exc
+
+        if not isinstance(bundle, dict):
+            raise ValueError("Corrupt or incompatible bundle: root object must be a dictionary.")
 
         required_keys = [
             "best_model_name",
@@ -1028,6 +1058,32 @@ class MLEngine:
         for k in required_keys:
             if k not in bundle:
                 raise ValueError(f"Corrupt or incompatible bundle: missing '{k}'")
+
+        env_meta = bundle.get("environment_metadata")
+        if isinstance(env_meta, dict) and "scikit_learn_version" in env_meta:
+            saved_sk = env_meta["scikit_learn_version"]
+            if saved_sk != sklearn.__version__:
+                raise ValueError(
+                    f"Model artifact scikit-learn version mismatch: saved with {saved_sk}, "
+                    f"but running {sklearn.__version__}. Regenerate via 'python scripts/run_stage2_training.py' "
+                    f"or use scikit-learn=={saved_sk}."
+                )
+
+        best_name = bundle["best_model_name"]
+        if not best_name or best_name not in bundle["calibrated_models"]:
+            raise ValueError(
+                f"Corrupt or incompatible bundle: best_model_name '{best_name}' missing from calibrated_models."
+            )
+        if best_name not in bundle["optimal_thresholds"]:
+            raise ValueError(
+                f"Corrupt or incompatible bundle: best_model_name '{best_name}' missing from optimal_thresholds."
+            )
+
+        pipeline = bundle["pipeline"]
+        if not getattr(pipeline, "is_fitted_", False):
+            raise ValueError("Corrupt or incompatible bundle: saved preprocessing pipeline is not fitted.")
+        if list(pipeline.feature_names_out) != list(bundle["feature_names"]):
+            raise ValueError("Corrupt or incompatible bundle: pipeline feature_names_out mismatch.")
 
         meta = bundle["partition_metadata"]
         for mk in ["task", "target_column", "feature_names", "train_indices", "val_indices", "test_indices"]:

@@ -316,3 +316,65 @@ class TestSecurityAndDeployment:
         assert app.is_authorized_for_risk_assessment({"X-API-Key": "wrong"}) is False
         assert app.is_authorized_for_risk_assessment({"X-API-Key": "strong-secret-token"}) is True
         assert app.is_authorized_for_risk_assessment({"Authorization": "Bearer strong-secret-token"}) is True
+
+    def test_http_server_end_to_end_endpoints_and_security_limits(self, monkeypatch):
+        """Start real HTTPServer on ephemeral localhost port and verify all GET/POST endpoints, 413, and path traversal."""
+        import http.server
+        import threading
+        import urllib.error
+        import urllib.request
+
+        bundle_path = PROJECT_ROOT / "models" / "best_model_bundle.pkl"
+        assert app.load_stage2_bundle_into_state(bundle_path) is True
+        monkeypatch.setattr(app, "MAX_JSON_BODY_BYTES", 2048)
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), app.Handler)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+
+        try:
+            base = f"http://127.0.0.1:{port}"
+            # 1. Static index page
+            with urllib.request.urlopen(f"{base}/", timeout=30) as resp:
+                assert resp.status == 200
+                assert b"BISF" in resp.read()
+
+            # 2. Dashboard, comparison, llm_insights GET endpoints
+            for ep in ["/api/dashboard", "/api/comparison", "/api/llm_insights"]:
+                with urllib.request.urlopen(f"{base}{ep}", timeout=30) as resp:
+                    assert resp.status == 200
+                    data = json.loads(resp.read().decode("utf-8"))
+                    assert data["ok"] is True
+
+            # 3. Path traversal blocked (404)
+            with pytest.raises(urllib.error.HTTPError) as exc_info:
+                urllib.request.urlopen(f"{base}/static/../app.py", timeout=30)
+            assert exc_info.value.code == 404
+
+            # 4. POST /api/risk-assessment (Path B fallback)
+            req = urllib.request.Request(
+                f"{base}/api/risk-assessment",
+                data=json.dumps(_sample_inputs()).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                assert resp.status == 200
+                ra = json.loads(resp.read().decode("utf-8"))
+                assert ra["ok"] is True
+                assert set(ra["llm_explanation"]["sections"].keys()) == set(REQUIRED_LLM_SECTIONS)
+
+            # 5. Oversized POST body rejected with 413
+            big_req = urllib.request.Request(
+                f"{base}/api/risk-assessment",
+                data=b'{"pad":"' + b"x" * 3000 + b'"}',
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with pytest.raises(urllib.error.HTTPError) as exc_413:
+                urllib.request.urlopen(big_req, timeout=30)
+            assert exc_413.value.code == 413
+        finally:
+            server.shutdown()
+            server.server_close()

@@ -34,10 +34,17 @@ htmlcov/
 .ipynb_checkpoints
 *.ipynb_checkpoints/
 
-# Environment
+# Environment & Secrets
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.*
+credentials.*
 .venv
 .venv/
+.venv*/
 
 # IDE
 .vscode/

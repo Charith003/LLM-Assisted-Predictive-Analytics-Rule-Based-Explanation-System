@@ -11,7 +11,8 @@ import sys
 import webbrowser
 import urllib.parse
 import warnings
-import cgi
+from email.parser import BytesParser
+from email.policy import default
 import numpy as np
 import pandas as pd
 from pathlib import Path
@@ -360,22 +361,39 @@ def get_feature_data():
 
 
 # ── API handlers ───────────────────────────────────────────────────────────
+def _parse_multipart_csvfile(content_type: str, raw_body: bytes):
+    """Parse 'csvfile' from multipart/form-data without the deprecated cgi module (Python 3.10-3.13+)."""
+    header_bytes = f"Content-Type: {content_type}\r\nMIME-Version: 1.0\r\n\r\n".encode("latin-1")
+    msg = BytesParser(policy=default).parsebytes(header_bytes + raw_body)
+    if not msg.is_multipart():
+        return None
+    for part in msg.iter_parts():
+        if part.get_param("name", header="content-disposition") == "csvfile":
+            payload = part.get_payload(decode=True)
+            if payload is not None:
+                return payload
+    return None
+
+
 def api_upload_data(handler):
     content_type = handler.headers.get('Content-Type', '')
     if 'multipart/form-data' not in content_type:
         return {"ok": False, "message": "Invalid upload"}
 
-    form = cgi.FieldStorage(
-        fp=handler.rfile,
-        headers=handler.headers,
-        environ={'REQUEST_METHOD': 'POST', 'CONTENT_TYPE': content_type}
-    )
-    file_item = form['csvfile']
-    if not file_item.file:
+    try:
+        length = int(handler.headers.get('Content-Length', 0))
+    except (TypeError, ValueError):
+        return {"ok": False, "message": "Invalid Content-Length"}
+    if length <= 0 or length > MAX_UPLOAD_BODY_BYTES:
+        return {"ok": False, "message": "Invalid or oversized upload"}
+
+    raw_body = handler.rfile.read(length)
+    csv_bytes = _parse_multipart_csvfile(content_type, raw_body)
+    if not csv_bytes:
         return {"ok": False, "message": "No file received"}
 
     path = RAW_DATA_DIR / "blast_data.csv"
-    path.write_bytes(file_item.file.read())
+    path.write_bytes(csv_bytes)
     STATE["data_path"] = path
     print(f"✓ Uploaded dataset → {path}")
     return {"ok": True, "message": f"Dataset uploaded ({path.name})"}
@@ -826,8 +844,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             path = "/static/index.html"
 
         if path.startswith("/static/"):
-            file_path = STATIC_DIR / path[len("/static/"):]
-            if file_path.is_file():
+            rel_path = urllib.parse.unquote(path[len("/static/"):])
+            static_root = STATIC_DIR.resolve()
+            file_path = (static_root / rel_path).resolve()
+            if file_path.is_relative_to(static_root) and file_path.is_file():
                 ext = file_path.suffix
                 mime = MIME_TYPES.get(ext, "application/octet-stream")
                 self.send_response(200)

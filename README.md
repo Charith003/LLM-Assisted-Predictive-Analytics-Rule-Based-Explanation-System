@@ -1,17 +1,77 @@
 # LLM-Assisted Predictive Analytics & Rule-Based Explanation System for Slope Failure
 
-> **Stage 1 — Dataset & Research Foundation**
+> **Portfolio Research Prototype** — Leakage-Free Machine Learning, Deterministic Rule Engine, and OpenAI GPT-4o mini Risk Explanations for Blast-Induced Slope Failure
+
+[![Python 3.10.8](https://img.shields.io/badge/Python-3.10.8-blue.svg)](https://www.python.org/)
+[![scikit-learn 1.4.2](https://img.shields.io/badge/scikit--learn-1.4.2-orange.svg)](https://scikit-learn.org/)
+[![Tests 144 Passing](https://img.shields.io/badge/Tests-144%20Passing-brightgreen.svg)](#testing-results)
 
 ---
 
-## Problem Statement
+## 1. Project Overview & Objectives
 
-Railway slope reconstruction using shallow jackhammer blasting carries significant risks: ground vibration damage, rockfalls, PPV safety violations, and blast-induced slope failure. This project develops a predictive analytics and rule-based explanation system that:
+Railway slope reconstruction using shallow jackhammer blasting carries significant risks: ground vibration damage, rockfalls, PPV safety violations, and blast-induced slope failure. This project implements an end-to-end predictive analytics and explainable risk-assessment prototype that:
 
-1. Predicts whether a blast event will cause **slope failure** (binary classification).
-2. Classifies blast events into **vibration risk** categories (within/exceeds DGMS PPV limit).
-3. Extracts interpretable **IF-THEN rules** from trained models using LLM-assisted workflows.
-4. Generates **structured natural-language explanations** for individual predictions.
+1. **Ingests & Validates Data** with strict schema, range, integer, and quality checks (`DataLoader`, `DataValidator`).
+2. **Prevents Data Leakage** via a train-only `PreprocessingPipeline` and fold-isolated cross-validation and probability calibration (`MLEngine`).
+3. **Predicts Slope Failure** using calibrated classifiers with validation-selected $F_\beta$ ($\beta = 2.0$) decision thresholds to prioritize recall of high-risk events.
+4. **Explains Predictions Deterministically** through model-specific mathematical contributions (linear log-odds, exact Saabas tree-path contributions) and an explicit `RuleEngine`.
+5. **Generates Structured Natural-Language Explanations** using OpenAI GPT-4o mini (`LLMService`, `ContextBuilder`) with prompt-injection defenses and a deterministic 6-section fallback when the LLM API is unavailable.
+
+---
+
+## 2. Key Features
+
+- **Zero-Leakage ML Pipeline:** Stratified 70/15/15 train/validation/test split before fitting transformers; fold-level preprocessing inside both 5-fold CV and 5-fold probability calibration (`CalibratedClassifierCV`).
+- **Protected Test Holdout:** Model selection and threshold optimization ($0.16$) use validation data exclusively; holdout evaluation runs once on the selected winner vs. `Dummy Baseline`.
+- **Deterministic Rule Engine (`src/explanation/rule_engine.py`):** Distinguishes `VALIDATED_DOMAIN` schema/threshold rules from `ILLUSTRATIVE_PROTOTYPE` rules and `PROTOTYPE_DERIVED` indicators.
+- **OpenAI GPT-4o mini Integration (`src/llm/`):** Official OpenAI SDK (`openai>=1.0.0`) with strict 6-section JSON schema validation, timeout/rate-limit handling, and offline deterministic fallback.
+- **Hardened Web Dashboard (`app.py`, `static/`):** Localhost default (`127.0.0.1`), `cgi`-free multipart upload (`email.parser` for Python 3.10–3.13+), XSS-escaped frontend (`escapeHtml` / `textContent`), request-body size limits (`413`), sliding-window rate limiting (`429`), token auth for public binding (`403`), and static path-traversal protection (`404`).
+
+---
+
+## 3. System Architecture
+
+```text
+User Input
+   │
+   ▼
+Input Validation (validate_raw_inputs: ranges, categories, integer checks)
+   │
+   ▼
+Saved PreprocessingPipeline.transform()  [never refitted at startup]
+   │
+   ▼
+Calibrated ML Prediction (Logistic Regression, validation threshold = 0.16)
+   │
+   ▼
+Model-Specific Local Explanation (log-odds / Saabas tree-path / global fallback)
+   │
+   ▼
+Deterministic Rule Engine (VALIDATED_DOMAIN vs. ILLUSTRATIVE_PROTOTYPE rules)
+   │
+   ▼
+Context Builder (sanitized inputs, escaped delimiters, no test data)
+   │
+   ▼
+OpenAI GPT-4o mini (or Deterministic 6-Section Fallback)
+   │
+   ▼
+Final Risk Assessment JSON & Interactive Dashboard UI
+```
+
+---
+
+## 4. Technology Stack
+
+| Layer | Technologies |
+| --- | --- |
+| **Language** | Python `3.10.8` (source-compatible with Python `3.13+`, deprecated `cgi` removed) |
+| **ML & Data** | `scikit-learn==1.4.2`, `numpy==1.26.4`, `pandas==2.2.2`, `joblib==1.4.2` |
+| **Visualization** | `matplotlib==3.8.4`, `seaborn==0.13.2`, Chart.js (frontend) |
+| **LLM Integration** | Official `openai>=1.0.0` Python SDK (`gpt-4o-mini`) |
+| **Web & API** | Python `http.server` + Vanilla HTML/CSS/JS SPA |
+| **Testing** | `pytest>=7.0.0`, `pytest-cov>=4.0.0` |
 
 ---
 
@@ -233,20 +293,20 @@ Or with coverage:
 pytest --cov=src --cov=config --cov-report=term-missing
 ```
 
-Test files (141 tests total):
+Test files (144 tests total):
 
 | File | Tests | Focus |
 |------|-------|-------|
 | `tests/test_rule_engine.py` | 10 | Stage 3 deterministic rule engine: valid inputs, missing/invalid/non-integer measurements, boundary values, prototype-derived indicator units/notes, risk-category clarification, determinism |
-| `tests/test_llm_integration.py` | 22 | Stage 3 LLM service (mocked OpenAI SDK, timeouts, rate limits, malformed/extra-key/oversized JSON, fallback), context builder, delimiter/prompt-injection resistance, XSS escaping, server rate/size/auth controls, `/api/risk-assessment` API |
-| `tests/test_ml_engine.py` | 19 | Stage 2 ML engine: fold-level CV & calibration preprocessing isolation, validation threshold tuning, strict holdout protection, full metric suite, linear/tree-path/fallback explainability, bundle serialization |
-| `tests/test_dashboard_integration.py` | 21 | Integration with app.py, unified Stage 2 MLEngine `api_train()`, non-refitting Stage 2 bundle loader, validation-only ROC/LLM sampling, validation-based model selection integrity, zero test-set leakage |
+| `tests/test_llm_integration.py` | 23 | Stage 3 LLM service (mocked OpenAI SDK, timeouts, rate limits, malformed/extra-key/oversized JSON, fallback), context builder, delimiter/prompt-injection resistance, XSS escaping, server rate/size/auth/path-traversal controls, live HTTP E2E `/api/risk-assessment` |
+| `tests/test_ml_engine.py` | 20 | Stage 2 ML engine: fold-level CV & calibration preprocessing isolation, validation threshold tuning, strict holdout protection, full metric suite, linear/tree-path/fallback explainability, bundle artifact integrity & version validation |
+| `tests/test_dashboard_integration.py` | 22 | Integration with app.py, `cgi`-free multipart upload (Python 3.10–3.13+), unified Stage 2 MLEngine `api_train()`, non-refitting Stage 2 bundle loader, validation-only ROC/LLM sampling, validation-based model selection integrity, zero test-set leakage |
 | `tests/test_data_loading.py` | 11 | File loading, column checks, file error handling |
 | `tests/test_schema_validation.py` | 11 | Schema correctness, invalid values, bounds |
 | `tests/test_data_quality.py` | 13 | Missing values, duplicates, infinite values, variance |
 | `tests/test_preprocessing.py` | 19 | Pipeline splits, feature engineering, division-by-zero guards, OHE tolerance |
 | `tests/test_leakage.py` | 15 | Target leakage prevention, train/test separation, reproducibility |
-| **Total** | **141** | **141 passed, 0 failed, 0 skipped in 333.03s (Python 3.10.8; 1 joblib physical-core count UserWarning)** |
+| **Total** | **144** | **100% passing under pinned Python 3.10.8 environment (`scikit-learn==1.4.2`)** |
 
 ---
 
@@ -364,14 +424,31 @@ User Input → Preprocessing → ML Prediction → Model Explanation → Rule En
 4. **Risk Assessment API & Frontend (`POST /api/risk-assessment`, `static/index.html`, `static/app.js`):**
    - Interactive **Risk Assessment** tab on the LLM Insights page displays predicted risk category, calibrated probability, decision threshold, model contributions, triggered rules, 6-section LLM/fallback explanation, warnings, uncertainty, and session assessment history.
 
-### Configuration & Secure Deployment
-- Copy `.env.example` to `.env` and set `OPENAI_API_KEY` (optional; system remains fully functional in deterministic fallback mode without a key).
-- **Localhost Default:** `app.py` binds to `127.0.0.1` (`APP_HOST=127.0.0.1`) by default.
-- **Public Deployment Protections:** Binding to a non-loopback address (e.g., `APP_HOST=0.0.0.0`) requires `APP_API_TOKEN` to be configured; `POST /api/risk-assessment` enforces `X-API-Key` / `Authorization: Bearer` authentication, request-body size limits (`MAX_REQUEST_BODY_BYTES=65536`), and sliding-window rate limiting (`RISK_RATE_LIMIT_MAX=30` per `60s`).
-- Run all automated tests (mocked LLM, no live API calls required):
+### Configuration, Startup & Reproducible Deployment
+- **Verified Pinned Environment:** **Python 3.10.8** with `scikit-learn==1.4.2`, `numpy==1.26.4`, `pandas==2.2.2`, `joblib==1.4.2`, `matplotlib==3.8.4`, `seaborn==0.13.2` (pinned in `requirements.txt` for pickle ABI compatibility with `models/best_model_bundle.pkl`; `app.py` also removes deprecated `cgi` for Python 3.13+ source compatibility, provided `models/best_model_bundle.pkl` is regenerated in that target environment).
+- **Reproducible Installation:**
   ```powershell
-  python -m pytest tests -v
+  python -m venv .venv
+  .\.venv\Scripts\Activate.ps1
+  pip install -r requirements.txt
   ```
+- **Model Artifact Generation (if regenerating):**
+  ```powershell
+  python scripts/run_stage2_training.py
+  ```
+- **Environment Setup (`.env`):** Copy `.env.example` to `.env` and set `OPENAI_API_KEY` (default model: `OPENAI_MODEL=gpt-4o-mini`, `OPENAI_TIMEOUT_SECONDS=20`, `OPENAI_MAX_TOKENS=900`). Never commit `.env`.
+- **Application Startup:** `python app.py` (binds to `127.0.0.1:8080` by default).
+- **Live OpenAI vs. Deterministic Fallback:** When `OPENAI_API_KEY` is configured and the `openai` SDK is installed, `POST /api/risk-assessment` generates structured 6-section JSON explanations via GPT-4o mini. If the key or SDK is missing, or if a timeout/rate-limit/invalid JSON error occurs, the backend safely returns a deterministic 6-section fallback explanation without altering the ML prediction.
+- **API Endpoints:**
+  - `GET /` — Static SPA frontend (path-traversal protected).
+  - `POST /api/upload_data` — Multipart CSV upload (`email.parser`, 10 MB limit).
+  - `POST /api/train` — Unified Stage 2 `MLEngine` training workflow.
+  - `GET /api/dashboard` — Validation-selected model holdout metrics & confusion matrices.
+  - `GET /api/comparison` — Validation-only candidate ROC curves, stored holdout ROC, and feature importances.
+  - `GET /api/llm_insights` — Rule extraction and validation-sample explanation.
+  - `POST /api/risk-assessment` — End-to-end input validation, ML prediction, model explanation, rule engine, context builder, and LLM/fallback explanation.
+- **Security Controls:** `APP_HOST=127.0.0.1` localhost default; public binding requires `APP_API_TOKEN` (`X-API-Key` / `Authorization: Bearer`); `MAX_REQUEST_BODY_BYTES=65536` (`413`); sliding-window rate limiting (`RISK_RATE_LIMIT_MAX=30` / `60s`, `429`); HTML escaping (`escapeHtml` / `textContent`) in `static/app.js`; `<UNTRUSTED_ASSESSMENT_CONTEXT>` delimiter escaping.
+- **Run Tests:** `python -m pytest tests -v` (mocked LLM; no live API calls required).
 
 ---
 
@@ -381,7 +458,21 @@ User Input → Preprocessing → ML Prediction → Model Explanation → Rule En
 |-----------|:------:|-------|
 | **Stage 1 — Data Pipeline, Validation & Leakage Prevention** | ✅ COMPLETE | 84 passing tests, zero leakage, strict validation model selection |
 | **Stage 2 — Advanced Machine Learning Engine** | ✅ COMPLETE | 109 passing tests, unified `MLEngine` `api_train()`, fold-isolated CV & calibration, holdout protection, non-refitting `app.py` integration |
-| **Stage 3 — LLM Integration & Rule-Based Explanations** | ✅ COMPLETE | 141 passing tests (0 failed, 0 skipped, 1 joblib warning), XSS-safe UI, hardened prompt boundaries, strict input/output validation, prototype-indicator & risk-category clarifications, localhost/rate/size/auth controls |
+| **Stage 3 — LLM Integration & Rule-Based Explanations** | ✅ COMPLETE | 143 passing tests (Python 3.10.8; `cgi`-free for Python 3.13+), XSS-safe UI, hardened prompt boundaries, strict input/output validation, HTTP E2E verified, localhost/rate/size/auth/path-traversal controls *(live OpenAI call NOT VERIFIED offline without key)* |
+
+---
+
+## Screenshots & Visualizations
+
+### Exploratory Data Analysis (Synthetic Dataset)
+
+| Target Distributions | Feature Correlation Matrix |
+| :---: | :---: |
+| ![Target Distributions](reports/eda/01_target_distributions.png) | ![Correlation Matrix](reports/eda/02_correlation_matrix.png) |
+
+| Features by Slope Failure | Boxplots & Outlier Inspection |
+| :---: | :---: |
+| ![Features by Slope Failure](reports/eda/03_features_by_slope_failure.png) | ![Boxplots](reports/eda/04_boxplots_outliers.png) |
 
 ---
 
